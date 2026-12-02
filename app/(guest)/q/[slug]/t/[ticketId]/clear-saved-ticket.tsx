@@ -13,7 +13,7 @@ export function ClearSavedTicket({ slug }: { slug: string }) {
   return (
     <Link
       href={`/q/${slug}`}
-      className="mt-8 inline-flex h-12 items-center justify-center rounded-full bg-ink px-5 text-sm font-medium text-paper"
+      className="mt-8 inline-flex h-14 items-center justify-center rounded-full bg-ink px-5 text-base font-medium text-paper"
     >
       Join the line
     </Link>

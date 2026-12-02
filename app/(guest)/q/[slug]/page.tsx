@@ -24,7 +24,7 @@ export default async function GuestQueuePage({
     return (
       <Shell>
         <h1 className="text-4xl font-semibold tracking-tight">Queue not found</h1>
-        <p className="mt-3 leading-6 text-muted">
+        <p className="mt-3 text-lg leading-7 text-muted">
           This link does not match a place that is taking numbers.
         </p>
       </Shell>
@@ -33,18 +33,8 @@ export default async function GuestQueuePage({
 
   return (
     <Shell>
-      <p className="text-sm font-medium text-muted">{place.queueName}</p>
-      <h1 className="mt-2 text-4xl font-semibold tracking-tight">{place.businessName}</h1>
-      <p className="mt-3 leading-6 text-muted">
-        About {place.avgServiceMinutes} min for each party.
-      </p>
-      {place.isOpen ? (
-        <JoinForm slug={place.slug} />
-      ) : (
-        <p className="mt-8 rounded-3xl border border-line bg-card p-5 leading-6">
-          The line is closed right now.
-        </p>
-      )}
+      <h1 className="text-4xl font-semibold tracking-tight">{place.businessName}</h1>
+      <JoinForm slug={place.slug} isOpen={place.isOpen} />
     </Shell>
   );
 }

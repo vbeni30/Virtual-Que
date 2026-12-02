@@ -44,7 +44,7 @@ export function waitingLabel(createdAt: string, now = Date.now()) {
 
 export function readableQueueError(message: string) {
   if (message.includes("name_required")) return "Enter your name.";
-  if (message.includes("party_size")) return "Party size has to be from 1 to 20.";
+  if (message.includes("party_size")) return "Party size has to be from 1 to 10.";
   if (message.includes("queue_closed")) return "This queue is closed.";
   if (message.includes("not_allowed")) return "You cannot change that ticket.";
   if (message.includes("bad_transition")) return "That ticket was already updated.";

@@ -24,9 +24,9 @@ const guestNameSchema = z
 
 const partySizeSchema = z
   .number()
-  .int("Party size has to be from 1 to 20.")
-  .min(1, "Party size has to be from 1 to 20.")
-  .max(20, "Party size has to be from 1 to 20.");
+  .int("Party size has to be from 1 to 10.")
+  .min(1, "Party size has to be from 1 to 10.")
+  .max(10, "Party size has to be from 1 to 10.");
 
 const ticketIdSchema = z
   .string()
