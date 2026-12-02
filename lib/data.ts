@@ -1,6 +1,7 @@
 import "server-only";
 
-import { isSlug, isTicketToken, waitingLabel } from "@/lib/queue";
+import { getMyTicket } from "@/lib/actions/queue";
+import { isSlug, isUuid, waitingLabel } from "@/lib/queue";
 import type { TicketStatus } from "@/lib/queue";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,8 +19,10 @@ export type GuestTicket = {
   status: TicketStatus;
   position: number;
   avgServiceMinutes: number;
+  estimatedWaitMinutes: number;
   businessName: string;
   queueName: string;
+  queueId: string;
 };
 
 export type HostTicket = {
@@ -80,29 +83,23 @@ export async function getPlace(slug: string): Promise<Place | null> {
 
 export async function getGuestTicket(
   slug: string,
-  token: string,
+  ticketId: string,
 ): Promise<GuestTicket | null> {
-  if (!isSlug(slug) || !isTicketToken(token)) return null;
+  if (!isSlug(slug) || !isUuid(ticketId)) return null;
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_ticket", {
-    p_slug: slug,
-    p_token: token,
-  });
-
-  if (error) throw new Error(error.message);
-
-  const row = data?.[0];
-  if (!row) return null;
+  const result = await getMyTicket(ticketId);
+  if (!result.ok || result.data.slug !== slug) return null;
 
   return {
-    guestName: row.guest_name,
-    partySize: row.party_size,
-    status: row.status,
-    position: row.position,
-    avgServiceMinutes: row.avg_service_minutes,
-    businessName: row.business_name,
-    queueName: row.queue_name,
+    guestName: result.data.guestName,
+    partySize: result.data.partySize,
+    status: result.data.status,
+    position: result.data.position,
+    avgServiceMinutes: result.data.avgServiceMinutes,
+    estimatedWaitMinutes: result.data.estimatedWaitMinutes,
+    businessName: result.data.businessName,
+    queueName: result.data.queueName,
+    queueId: result.data.queueId,
   };
 }
 
@@ -154,12 +151,12 @@ export async function getHostDesks(): Promise<HostDesk[] | null> {
         isOpen: queue.is_open,
         tickets: tickets
           .filter((ticket) => ticket.queue_id === queue.id)
-          .map((ticket) => ({
+          .map((ticket, index) => ({
             id: ticket.id,
             guestName: ticket.guest_name,
             partySize: ticket.party_size,
             status: ticket.status,
-            position: ticket.position,
+            position: index + 1,
             waitingLabel: waitingLabel(ticket.created_at),
           })),
       })),
@@ -170,10 +167,10 @@ async function loadActiveTickets(queueIds: string[]) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("tickets")
-    .select("id, queue_id, guest_name, party_size, status, position, created_at")
+    .select("id, queue_id, guest_name, party_size, status, created_at")
     .in("queue_id", queueIds)
     .in("status", ["waiting", "notified"])
-    .order("position");
+    .order("created_at");
 
   if (error) throw new Error(error.message);
 

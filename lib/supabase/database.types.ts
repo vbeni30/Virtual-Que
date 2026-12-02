@@ -40,21 +40,18 @@ export type Database = {
       };
       members: {
         Row: {
-          id: string;
           business_id: string;
           user_id: string;
           role: "owner" | "host";
           created_at: string;
         };
         Insert: {
-          id?: string;
           business_id: string;
           user_id: string;
           role: "owner" | "host";
           created_at?: string;
         };
         Update: {
-          id?: string;
           business_id?: string;
           user_id?: string;
           role?: "owner" | "host";
@@ -90,11 +87,11 @@ export type Database = {
         Row: {
           id: string;
           queue_id: string;
+          guest_user_id: string;
           guest_name: string;
           party_size: number;
           phone: string | null;
           status: TicketStatus;
-          position: number;
           secret_token: string;
           created_at: string;
           notified_at: string | null;
@@ -103,12 +100,12 @@ export type Database = {
         Insert: {
           id?: string;
           queue_id: string;
+          guest_user_id: string;
           guest_name: string;
           party_size?: number;
           phone?: string | null;
           status?: TicketStatus;
-          position: number;
-          secret_token: string;
+          secret_token?: string;
           created_at?: string;
           notified_at?: string | null;
           done_at?: string | null;
@@ -116,11 +113,11 @@ export type Database = {
         Update: {
           id?: string;
           queue_id?: string;
+          guest_user_id?: string;
           guest_name?: string;
           party_size?: number;
           phone?: string | null;
           status?: TicketStatus;
-          position?: number;
           secret_token?: string;
           created_at?: string;
           notified_at?: string | null;
@@ -154,19 +151,19 @@ export type Database = {
       };
       events: {
         Row: {
-          id: string;
+          id: number;
           ticket_id: string;
           type: string;
           at: string;
         };
         Insert: {
-          id?: string;
+          id?: number;
           ticket_id: string;
           type: string;
           at?: string;
         };
         Update: {
-          id?: string;
+          id?: number;
           ticket_id?: string;
           type?: string;
           at?: string;
@@ -178,38 +175,11 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      join_queue: {
+      get_my_position: {
         Args: {
-          p_slug: string;
-          p_guest_name: string;
-          p_party_size: number;
+          ticket_id: string;
         };
-        Returns: Database["public"]["Tables"]["tickets"]["Row"];
-      };
-      set_ticket_status: {
-        Args: {
-          p_ticket_id: string;
-          p_status: string;
-        };
-        Returns: undefined;
-      };
-      get_ticket: {
-        Args: {
-          p_slug: string;
-          p_token: string;
-        };
-        Returns: {
-          guest_name: string;
-          party_size: number;
-          status: TicketStatus;
-          position: number;
-          created_at: string;
-          notified_at: string | null;
-          done_at: string | null;
-          avg_service_minutes: number;
-          business_name: string;
-          queue_name: string;
-        }[];
+        Returns: number;
       };
       is_business_staff: {
         Args: {
@@ -219,7 +189,7 @@ export type Database = {
       };
     };
     Enums: {
-      ticket_status: TicketStatus;
+      [_ in never]: never;
     };
     CompositeTypes: {
       [_ in never]: never;

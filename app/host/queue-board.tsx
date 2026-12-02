@@ -3,11 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
-import {
-  markNoShow,
-  notifyTicket,
-  seatTicket,
-} from "@/lib/actions/queue";
+import { markNoShow, markSeated, notifyGuest } from "@/lib/actions/queue";
+import type { ActionResult } from "@/lib/actions/types";
 import type { HostDesk } from "@/lib/data";
 import { createClient } from "@/lib/supabase/client";
 
@@ -21,43 +18,59 @@ export function QueueBoard({ desks }: { desks: HostDesk[] }) {
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+    const channels: ReturnType<typeof supabase.channel>[] = [];
+    const queueIds = desks.flatMap((desk) => desk.queues.map((queue) => queue.id));
 
     const connect = async () => {
       await supabase.auth.getSession();
       if (cancelled) return;
 
-      channel = supabase
-        .channel("host-tickets")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "tickets" },
-          () => {
-            startTransition(() => router.refresh());
-          },
-        )
-        .subscribe((status) => {
-          if (!cancelled) setLive(status === "SUBSCRIBED");
-        });
+      channels.push(
+        supabase
+          .channel("host-tickets")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "tickets" },
+            () => {
+              startTransition(() => router.refresh());
+            },
+          )
+          .subscribe((status) => {
+            if (!cancelled) setLive(status === "SUBSCRIBED");
+          }),
+      );
+
+      for (const queueId of queueIds) {
+        channels.push(
+          supabase
+            .channel(`queue:${queueId}`, { config: { private: false } })
+            .on("broadcast", { event: "queue_changed" }, () => {
+              startTransition(() => router.refresh());
+            })
+            .subscribe(),
+        );
+      }
     };
 
     void connect();
 
     return () => {
       cancelled = true;
-      if (channel) void supabase.removeChannel(channel);
+      for (const channel of channels) void supabase.removeChannel(channel);
     };
-  }, [router]);
+  }, [desks, router]);
 
   async function run(
     ticketId: string,
-    action: (id: string) => Promise<{ error?: string }>,
+    action: (
+      id: string,
+    ) => Promise<ActionResult<{ ticketId: string; status: string }>>,
   ) {
     setPendingId(ticketId);
     setError(null);
     const result = await action(ticketId);
     setPendingId(null);
-    if (result.error) setError(result.error);
+    if (!result.ok) setError(result.error);
     startTransition(() => router.refresh());
   }
 
@@ -119,7 +132,7 @@ export function QueueBoard({ desks }: { desks: HostDesk[] }) {
                         <button
                           type="button"
                           disabled={pendingId === ticket.id}
-                          onClick={() => run(ticket.id, notifyTicket)}
+                          onClick={() => run(ticket.id, notifyGuest)}
                           className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-ink px-4 text-sm font-medium text-paper disabled:opacity-50"
                         >
                           Notify
@@ -128,7 +141,7 @@ export function QueueBoard({ desks }: { desks: HostDesk[] }) {
                         <button
                           type="button"
                           disabled={pendingId === ticket.id}
-                          onClick={() => run(ticket.id, seatTicket)}
+                          onClick={() => run(ticket.id, markSeated)}
                           className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-pine px-4 text-sm font-medium text-paper disabled:opacity-50"
                         >
                           Seated

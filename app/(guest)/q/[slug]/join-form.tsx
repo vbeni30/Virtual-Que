@@ -1,37 +1,48 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
-import { joinQueue, type JoinState } from "@/lib/actions/queue";
-import { isTicketToken, storageKey } from "@/lib/queue";
+import { joinQueue } from "@/lib/actions/queue";
+import { isUuid, storageKey } from "@/lib/queue";
 
 export function JoinForm({ slug }: { slug: string }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [partySize, setPartySize] = useState(1);
-  const [state, action, pending] = useActionState<JoinState, FormData>(
-    joinQueue,
-    null,
-  );
+  const [guestName, setGuestName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(storageKey(slug));
-    if (saved && isTicketToken(saved)) {
+    if (saved && isUuid(saved)) {
       router.replace(`/q/${slug}/t/${saved}`);
       return;
     }
     setReady(true);
   }, [router, slug]);
 
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    const result = await joinQueue(slug, guestName, partySize);
+    if (!result.ok) {
+      setPending(false);
+      setError(result.error);
+      return;
+    }
+    window.localStorage.setItem(storageKey(slug), result.data.ticketId);
+    router.push(`/q/${slug}/t/${result.data.ticketId}`);
+  }
+
   if (!ready) {
     return <p className="mt-8 text-sm text-muted">Checking your ticket…</p>;
   }
 
   return (
-    <form action={action} className="mt-8 flex flex-col gap-5">
-      <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="partySize" value={partySize} />
+    <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-5">
       <label className="flex flex-col gap-2 text-sm font-medium">
         Your name
         <input
@@ -39,7 +50,8 @@ export function JoinForm({ slug }: { slug: string }) {
           required
           maxLength={80}
           autoComplete="name"
-          defaultValue={state?.guestName ?? ""}
+          value={guestName}
+          onChange={(event) => setGuestName(event.target.value)}
           className="h-12 rounded-2xl border border-line bg-card px-4 text-base font-normal outline-none focus:border-ink"
         />
       </label>
@@ -65,9 +77,9 @@ export function JoinForm({ slug }: { slug: string }) {
           </button>
         </div>
       </div>
-      {state?.error ? (
+      {error ? (
         <p className="text-sm text-pine-deep" role="alert">
-          {state.error}
+          {error}
         </p>
       ) : null}
       <button

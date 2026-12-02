@@ -4,12 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import type { GuestTicket } from "@/lib/data";
-import {
-  isTicketStatus,
-  partiesAhead,
-  storageKey,
-  waitMinutes,
-} from "@/lib/queue";
+import { partiesAhead, storageKey } from "@/lib/queue";
 import { createClient } from "@/lib/supabase/client";
 
 export function TicketView({
@@ -38,15 +33,9 @@ export function TicketView({
   useEffect(() => {
     const supabase = createClient();
     const channel = supabase
-      .channel(`ticket:${token}`, { config: { private: false } })
-      .on("broadcast", { event: "ticket" }, (message) => {
-        const update = readUpdate(message.payload);
-        if (!update) return;
-        setLive((current) => ({
-          ...current,
-          status: update.status,
-          position: update.position,
-        }));
+      .channel(`queue:${ticket.queueId}`, { config: { private: false } })
+      .on("broadcast", { event: "queue_changed" }, () => {
+        router.refresh();
       })
       .subscribe((status) => {
         setConnected(status === "SUBSCRIBED");
@@ -55,7 +44,7 @@ export function TicketView({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [token]);
+  }, [router, ticket.queueId]);
 
   if (live.status === "notified") {
     return (
@@ -98,7 +87,7 @@ export function TicketView({
   }
 
   const ahead = partiesAhead(live.position);
-  const minutes = waitMinutes(live.position, live.avgServiceMinutes);
+  const minutes = live.estimatedWaitMinutes;
 
   return (
     <section className="flex flex-1 flex-col" aria-live="polite">
@@ -133,18 +122,4 @@ function endCopy(status: GuestTicket["status"]) {
   if (status === "seated") return "Enjoy. Your place has been cleared.";
   if (status === "no_show") return "Your place was released.";
   return "Join again whenever you are ready.";
-}
-
-function readUpdate(payload: unknown) {
-  if (!payload || typeof payload !== "object") return null;
-  const record = payload as Record<string, unknown>;
-  const body =
-    record.payload && typeof record.payload === "object"
-      ? (record.payload as Record<string, unknown>)
-      : record;
-  const position = Number(body.position);
-  if (!isTicketStatus(body.status) || !Number.isInteger(position) || position < 1) {
-    return null;
-  }
-  return { status: body.status, position };
 }
