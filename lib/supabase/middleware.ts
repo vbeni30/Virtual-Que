@@ -47,15 +47,37 @@ export async function updateSession(request: NextRequest) {
     user = null;
   }
 
-  if (!user && pathname.startsWith("/host")) {
-    return redirectWithSession(request, "/login", supabaseResponse);
-  }
+  const staffRoute = pathname.startsWith("/host");
+  const loginRoute = pathname === "/login";
 
-  if (user && pathname === "/login") {
-    return redirectWithSession(request, "/host", supabaseResponse);
+  if (staffRoute || loginRoute) {
+    const staff = user && !user.is_anonymous ? await isStaff(supabase, user.id) : false;
+
+    if (staffRoute && !staff) {
+      const notice = user && !user.is_anonymous ? "?notice=not-a-member" : "";
+      return redirectWithSession(request, `/login${notice}`, supabaseResponse);
+    }
+
+    if (loginRoute && staff) {
+      return redirectWithSession(request, "/host", supabaseResponse);
+    }
   }
 
   return supabaseResponse;
+}
+
+async function isStaff(
+  supabase: ReturnType<typeof createServerClient<Database>>,
+  userId: string,
+) {
+  const { data, error } = await supabase
+    .from("members")
+    .select("user_id")
+    .eq("user_id", userId)
+    .limit(1);
+
+  if (error) return false;
+  return (data?.length ?? 0) > 0;
 }
 
 function redirectWithSession(
@@ -64,7 +86,9 @@ function redirectWithSession(
   supabaseResponse: NextResponse,
 ) {
   const url = request.nextUrl.clone();
-  url.pathname = pathname;
+  const [path, search] = pathname.split("?");
+  url.pathname = path;
+  url.search = search ? `?${search}` : "";
   const redirect = NextResponse.redirect(url);
 
   supabaseResponse.cookies.getAll().forEach((cookie) => {

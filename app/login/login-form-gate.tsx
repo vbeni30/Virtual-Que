@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { LoginForm } from "./login-form";
 
-export function LoginFormGate() {
+export function LoginFormGate({ localInbox }: { localInbox: boolean }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -12,8 +12,8 @@ export function LoginFormGate() {
   }, []);
 
   if (!ready) {
-    return <div className="mt-8 h-64" suppressHydrationWarning />;
+    return <div className="mt-8 h-40" suppressHydrationWarning />;
   }
 
-  return <LoginForm />;
+  return <LoginForm localInbox={localInbox} />;
 }

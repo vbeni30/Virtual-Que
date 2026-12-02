@@ -31,6 +31,10 @@ export function waitMinutes(position: number, avgServiceMinutes: number) {
   return partiesAhead(position) * avgServiceMinutes;
 }
 
+export function minutesWaited(createdAt: string, now = Date.now()) {
+  return Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 60000));
+}
+
 export function waitingLabel(createdAt: string, now = Date.now()) {
   const minutes = Math.max(
     0,

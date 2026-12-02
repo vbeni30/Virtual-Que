@@ -1,30 +1,52 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
 
-export type SignInState = { error?: string } | null;
+const emailSchema = z
+  .string()
+  .trim()
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Enter a valid email.")
+  .max(200, "Enter a valid email.");
 
-export async function signIn(
-  _prev: SignInState,
-  formData: FormData,
-): Promise<SignInState> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-
-  if (!email || !password) {
-    return { error: "Enter your email and password." };
+export async function sendMagicLink(
+  email: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = emailSchema.safeParse(email);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Enter a valid email." };
   }
+
+  const headerStore = await headers();
+  const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
+  const proto = headerStore.get("x-forwarded-proto") ?? "http";
+  if (!host) return { ok: false, error: "Could not send the sign-in link." };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (error) {
-    return { error: "Those details do not match a staff account." };
+  if (user?.is_anonymous) {
+    await supabase.auth.signOut();
   }
 
-  redirect("/host");
+  const { error } = await supabase.auth.signInWithOtp({
+    email: parsed.data,
+    options: {
+      emailRedirectTo: `${proto}://${host}/auth/callback`,
+    },
+  });
+
+  if (error) {
+    console.error(error);
+    return { ok: false, error: "Could not send the sign-in link." };
+  }
+
+  return { ok: true };
 }
 
 export async function signOut() {

@@ -16,14 +16,17 @@ export default async function HostPage() {
   if (!hasPublicSupabaseEnv()) return <SetupNotice />;
 
   const desks = await getHostDesks();
-  if (!desks) redirect("/login");
+  if (!desks?.length) redirect("/login?notice=not-a-member");
 
   return (
     <Shell
-      wide
+      desk
       action={
         <form action={signOut}>
-          <button type="submit" className="underline-offset-4 hover:underline">
+          <button
+            type="submit"
+            className="inline-flex h-12 items-center justify-center rounded-full px-4 text-base underline-offset-4 hover:underline"
+          >
             Sign out
           </button>
         </form>

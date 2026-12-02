@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getMyTicket } from "@/lib/actions/queue";
-import { isSlug, isUuid, waitingLabel } from "@/lib/queue";
+import { isSlug, isUuid, minutesWaited } from "@/lib/queue";
 import type { TicketStatus } from "@/lib/queue";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,21 +30,15 @@ export type HostTicket = {
   guestName: string;
   partySize: number;
   status: Extract<TicketStatus, "waiting" | "notified">;
-  position: number;
-  waitingLabel: string;
-};
-
-export type HostQueue = {
-  id: string;
-  name: string;
-  isOpen: boolean;
-  tickets: HostTicket[];
+  minutesWaited: number;
 };
 
 export type HostDesk = {
   businessName: string;
   slug: string;
-  queues: HostQueue[];
+  guestsWaiting: number;
+  averageWaitTodayMinutes: number | null;
+  tickets: HostTicket[];
 };
 
 export async function getPlace(slug: string): Promise<Place | null> {
@@ -129,38 +123,71 @@ export async function getHostDesks(): Promise<HostDesk[] | null> {
 
   const { data: queues, error: queueError } = await supabase
     .from("queues")
-    .select("id, business_id, name, is_open")
+    .select("id, business_id")
     .in("business_id", businessIds)
     .order("created_at");
 
   if (queueError) throw new Error(queueError.message);
 
   const queueIds = (queues ?? []).map((queue) => queue.id);
-  const tickets = queueIds.length
-    ? await loadActiveTickets(queueIds)
-    : [];
+  const tickets = queueIds.length ? await loadActiveTickets(queueIds) : [];
 
-  return (businesses ?? []).map((business) => ({
-    businessName: business.name,
-    slug: business.slug,
-    queues: (queues ?? [])
-      .filter((queue) => queue.business_id === business.id)
-      .map((queue) => ({
-        id: queue.id,
-        name: queue.name,
-        isOpen: queue.is_open,
-        tickets: tickets
-          .filter((ticket) => ticket.queue_id === queue.id)
-          .map((ticket, index) => ({
-            id: ticket.id,
-            guestName: ticket.guest_name,
-            partySize: ticket.party_size,
-            status: ticket.status,
-            position: index + 1,
-            waitingLabel: waitingLabel(ticket.created_at),
-          })),
-      })),
-  }));
+  return Promise.all(
+    (businesses ?? []).map(async (business) => {
+      const businessQueueIds = (queues ?? [])
+        .filter((queue) => queue.business_id === business.id)
+        .map((queue) => queue.id);
+      const businessTickets = tickets.filter((ticket) =>
+        businessQueueIds.includes(ticket.queue_id),
+      );
+
+      return {
+        businessName: business.name,
+        slug: business.slug,
+        guestsWaiting: businessTickets.filter((ticket) => ticket.status === "waiting")
+          .length,
+        averageWaitTodayMinutes: await averageWaitToday(businessQueueIds),
+        tickets: businessTickets.map((ticket) => ({
+          id: ticket.id,
+          guestName: ticket.guest_name,
+          partySize: ticket.party_size,
+          status: ticket.status,
+          minutesWaited: minutesWaited(ticket.created_at),
+        })),
+      };
+    }),
+  );
+}
+
+async function averageWaitToday(queueIds: string[]) {
+  if (!queueIds.length) return null;
+
+  const supabase = await createClient();
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+
+  const { data, error } = await supabase
+    .from("tickets")
+    .select("created_at, notified_at, done_at")
+    .in("queue_id", queueIds)
+    .gte("created_at", start.toISOString())
+    .neq("status", "waiting");
+
+  if (error) throw new Error(error.message);
+
+  const samples = (data ?? []).flatMap((ticket) => {
+    const endedAt = ticket.notified_at ?? ticket.done_at;
+    if (!endedAt) return [];
+    return [
+      Math.max(
+        0,
+        (new Date(endedAt).getTime() - new Date(ticket.created_at).getTime()) / 60000,
+      ),
+    ];
+  });
+
+  if (!samples.length) return null;
+  return Math.round(samples.reduce((sum, minutes) => sum + minutes, 0) / samples.length);
 }
 
 async function loadActiveTickets(queueIds: string[]) {

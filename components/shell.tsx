@@ -3,15 +3,15 @@ import type { ReactNode } from "react";
 export function Shell({
   children,
   action,
-  wide = false,
+  desk = false,
 }: {
   children: ReactNode;
   action?: ReactNode;
-  wide?: boolean;
+  desk?: boolean;
 }) {
   return (
     <div
-      className={`mx-auto flex min-h-screen w-full flex-col px-5 py-8 ${wide ? "max-w-lg" : "max-w-md"}`}
+      className={`mx-auto flex min-h-screen w-full flex-col py-8 ${desk ? "max-w-6xl px-8" : "max-w-md px-5"}`}
     >
       <header className="mb-8 flex items-center justify-between gap-4 text-sm text-muted">
         <span className="font-medium tracking-wide">Virtual queue</span>
