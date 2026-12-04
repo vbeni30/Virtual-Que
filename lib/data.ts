@@ -36,6 +36,7 @@ export type HostTicket = {
 export type HostDesk = {
   businessName: string;
   slug: string;
+  queueIds: string[];
   guestsWaiting: number;
   averageWaitTodayMinutes: number | null;
   tickets: HostTicket[];
@@ -144,6 +145,7 @@ export async function getHostDesks(): Promise<HostDesk[] | null> {
       return {
         businessName: business.name,
         slug: business.slug,
+        queueIds: businessQueueIds,
         guestsWaiting: businessTickets.filter((ticket) => ticket.status === "waiting")
           .length,
         averageWaitTodayMinutes: await averageWaitToday(businessQueueIds),

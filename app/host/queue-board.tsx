@@ -3,9 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
+import type { RealtimeChannel } from "@supabase/supabase-js";
+
 import { markNoShow, markSeated, notifyGuest } from "@/lib/actions/queue";
 import type { ActionResult } from "@/lib/actions/types";
 import type { HostDesk, HostTicket } from "@/lib/data";
+import { isUuid } from "@/lib/queue";
 import { createClient } from "@/lib/supabase/client";
 
 export function QueueBoard({ desks }: { desks: HostDesk[] }) {
@@ -13,13 +16,19 @@ export function QueueBoard({ desks }: { desks: HostDesk[] }) {
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const queueKey = desks
+    .flatMap((desk) => desk.queueIds)
+    .filter((id, index, ids) => isUuid(id) && ids.indexOf(id) === index)
+    .sort()
+    .join(",");
 
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
-    const channels: ReturnType<typeof supabase.channel>[] = [];
+    const channels: RealtimeChannel[] = [];
+    const refresh = () => startTransition(() => router.refresh());
 
-    const connect = async () => {
+    void (async () => {
       await supabase.auth.getSession();
       if (cancelled) return;
 
@@ -29,21 +38,26 @@ export function QueueBoard({ desks }: { desks: HostDesk[] }) {
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "tickets" },
-            () => {
-              startTransition(() => router.refresh());
-            },
+            refresh,
           )
           .subscribe(),
       );
-    };
 
-    void connect();
+      for (const queueId of queueKey.split(",").filter(Boolean)) {
+        channels.push(
+          supabase
+            .channel(`queue:${queueId}`)
+            .on("broadcast", { event: "queue_changed" }, refresh)
+            .subscribe(),
+        );
+      }
+    })();
 
     return () => {
       cancelled = true;
       for (const channel of channels) void supabase.removeChannel(channel);
     };
-  }, [router]);
+  }, [router, queueKey]);
 
   async function run(
     ticketId: string,
