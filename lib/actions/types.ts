@@ -2,7 +2,7 @@ import type { TicketStatus } from "@/lib/supabase/database.types";
 
 export type ActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string };
+  | { ok: false; errorKey: string; errorValues?: Record<string, string | number> };
 
 export type MyTicket = {
   id: string;
@@ -18,6 +18,7 @@ export type MyTicket = {
   estimatedWaitMinutes: number;
   avgServiceMinutes: number;
   businessName: string;
+  businessType: string;
   queueName: string;
   slug: string;
 };

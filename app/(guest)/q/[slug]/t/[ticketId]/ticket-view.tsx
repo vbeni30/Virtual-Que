@@ -2,13 +2,19 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { getMyTicket, leaveQueue } from "@/lib/actions/queue";
+import { Button } from "@/components/ui/button";
 import type { GuestTicket } from "@/lib/data";
+import { formatPartySize, formatWaitMinutes } from "@/lib/format";
+import type { AppLocale } from "@/i18n/config";
+import { useActionErrorMessage } from "@/hooks/use-action-error";
 import { isTicketStatus, isUuid, storageKey } from "@/lib/queue";
 import type { TicketStatus } from "@/lib/queue";
 import { createClient } from "@/lib/supabase/client";
+import { isTurnVenue } from "@/lib/venue-copy";
 
 export function TicketView({
   slug,
@@ -19,6 +25,10 @@ export function TicketView({
   ticketId: string;
   ticket: GuestTicket;
 }) {
+  const t = useTranslations("guest");
+  const tApp = useTranslations("app");
+  const locale = useLocale() as AppLocale;
+  const errorMessage = useActionErrorMessage();
   const router = useRouter();
   const [live, setLive] = useState(ticket);
   const [leaving, setLeaving] = useState(false);
@@ -26,6 +36,16 @@ export function TicketView({
   const [refreshing, startTransition] = useTransition();
   const previousStatus = useRef(ticket.status);
   const queueId = ticket.queueId;
+  const turnVenue = isTurnVenue(live.businessType);
+  const readyHeadline = turnVenue ? t("readyTurn") : t("readyTable");
+
+  const waitLabel = useMemo(
+    () =>
+      t("estimatedWait", {
+        minutes: formatWaitMinutes(locale, live.estimatedWaitMinutes),
+      }),
+    [t, locale, live.estimatedWaitMinutes],
+  );
 
   useEffect(() => {
     setLive(ticket);
@@ -63,6 +83,7 @@ export function TicketView({
         avgServiceMinutes: result.data.avgServiceMinutes,
         estimatedWaitMinutes: result.data.estimatedWaitMinutes,
         businessName: result.data.businessName,
+        businessType: result.data.businessType,
         queueName: result.data.queueName,
         queueId: result.data.queueId,
       }));
@@ -118,11 +139,13 @@ export function TicketView({
   }, [slug, live.status, ticketId]);
 
   useEffect(() => {
-    document.title =
-      live.status === "notified"
-        ? "Your table is ready · Virtual Queue"
-        : "Your place in line · Virtual Queue";
-  }, [live.status]);
+    const turn = isTurnVenue(live.businessType);
+    if (live.status === "notified") {
+      document.title = `${turn ? t("metaReadyTurn") : t("metaReady")} · ${tApp("productName")}`;
+      return;
+    }
+    document.title = `${t("metaWaiting")} · ${tApp("productName")}`;
+  }, [live.status, live.businessType, t, tApp]);
 
   function refresh() {
     setError(null);
@@ -135,7 +158,7 @@ export function TicketView({
     const result = await leaveQueue(ticketId);
     if (!result.ok) {
       setLeaving(false);
-      setError(result.error);
+      setError(errorMessage(result));
       return;
     }
     window.localStorage.removeItem(storageKey(slug));
@@ -144,13 +167,11 @@ export function TicketView({
 
   if (live.status === "notified") {
     return (
-      <section className="fixed inset-0 z-20 flex flex-col bg-pine px-5 py-8 text-paper">
-        <p className="text-base font-medium text-paper/80">{live.businessName}</p>
+      <section className="fixed inset-0 z-20 flex flex-col bg-ready px-5 py-8 text-ink">
+        <p className="text-16">{live.businessName}</p>
         <div className="flex flex-1 flex-col justify-center">
-          <h1 className="text-5xl font-semibold leading-tight tracking-tight">
-            Your table is ready
-          </h1>
-          <p className="mt-5 text-2xl">{live.guestName}</p>
+          <h1 className="text-48 font-medium">{readyHeadline}</h1>
+          <p className="mt-4 text-20">{live.guestName}</p>
         </div>
         <TicketActions
           refreshing={refreshing}
@@ -158,7 +179,6 @@ export function TicketView({
           error={error}
           onRefresh={refresh}
           onLeave={leave}
-          tone="inverse"
         />
       </section>
     );
@@ -167,35 +187,32 @@ export function TicketView({
   if (live.status !== "waiting") {
     return (
       <section className="flex flex-1 flex-col">
-        <p className="text-base font-medium text-muted">{live.businessName}</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight">
-          {endTitle(live.status)}
-        </h1>
-        <p className="mt-3 text-lg leading-7 text-muted">{endCopy(live.status)}</p>
-        <button
-          type="button"
-          className="mt-8 inline-flex h-14 w-full items-center justify-center rounded-full bg-ink px-5 text-base font-medium text-paper"
+        <p className="text-16 text-ink/70">{live.businessName}</p>
+        <h1 className="mt-3 text-28 font-medium">{endTitle(live.status, t)}</h1>
+        <p className="mt-3 text-16 leading-6 text-ink/70">{endCopy(live.status, t)}</p>
+        <Button
+          className="mt-8"
           onClick={() => {
             window.localStorage.removeItem(storageKey(slug));
             router.push(`/q/${slug}`);
           }}
         >
-          Join again
-        </button>
+          {t("joinAgain")}
+        </Button>
       </section>
     );
   }
 
   return (
     <section className="flex flex-1 flex-col" aria-live="polite">
-      <p className="text-base font-medium text-muted">{live.businessName}</p>
-      <p className="mt-8 text-sm uppercase tracking-[0.18em] text-muted">Your place</p>
-      <p className="mt-2 text-8xl font-semibold leading-none tracking-tight">
-        {live.position}
+      <p className="text-16 text-ink/70">{live.businessName}</p>
+      <p className="mt-8 text-16 text-ink/70">{t("yourPlace")}</p>
+      <p className="mt-2 text-96 font-medium text-wait">{live.position}</p>
+      <p className="mt-5 text-20">{waitLabel}</p>
+      <h1 className="mt-6 text-28 font-medium">{live.guestName}</h1>
+      <p className="mt-2 text-16 text-ink/70">
+        {t("partyOf", { size: formatPartySize(locale, live.partySize) })}
       </p>
-      <p className="mt-5 text-2xl font-medium">About {live.estimatedWaitMinutes} min</p>
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight">{live.guestName}</h1>
-      <p className="mt-2 text-lg text-muted">Party of {live.partySize}</p>
       <div className="mt-auto pt-10">
         <TicketActions
           refreshing={refreshing}
@@ -215,49 +232,29 @@ function TicketActions({
   error,
   onRefresh,
   onLeave,
-  tone = "default",
 }: {
   refreshing: boolean;
   leaving: boolean;
   error: string | null;
   onRefresh: () => void;
   onLeave: () => void;
-  tone?: "default" | "inverse";
 }) {
+  const t = useTranslations("guest");
   const busy = refreshing || leaving;
-  const inverse = tone === "inverse";
 
   return (
     <div className="flex flex-col gap-3">
       {error ? (
-        <p className={inverse ? "text-base text-paper" : "text-base text-pine-deep"} role="alert">
+        <p className="bg-paper px-3 py-2 text-16 text-alert" role="alert">
           {error}
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={onRefresh}
-        disabled={busy}
-        className={
-          inverse
-            ? "inline-flex h-14 w-full items-center justify-center rounded-full bg-paper text-base font-medium text-pine-deep disabled:opacity-50"
-            : "inline-flex h-14 w-full items-center justify-center rounded-full bg-ink text-base font-medium text-paper disabled:opacity-50"
-        }
-      >
-        {refreshing ? "Refreshing…" : "Refresh"}
-      </button>
-      <button
-        type="button"
-        onClick={onLeave}
-        disabled={busy}
-        className={
-          inverse
-            ? "inline-flex h-14 w-full items-center justify-center rounded-full border border-paper text-base font-medium text-paper disabled:opacity-50"
-            : "inline-flex h-14 w-full items-center justify-center rounded-full border border-line bg-card text-base font-medium disabled:opacity-50"
-        }
-      >
-        {leaving ? "Leaving…" : "Leave the line"}
-      </button>
+      <Button variant="secondary" onClick={onRefresh} disabled={busy}>
+        {refreshing ? t("refreshing") : t("refresh")}
+      </Button>
+      <Button variant="danger" onClick={onLeave} disabled={busy}>
+        {leaving ? t("leaving") : t("leaveLine")}
+      </Button>
     </div>
   );
 }
@@ -270,6 +267,8 @@ function announceReady() {
   } catch {
     // Vibration is optional and some browsers reject the call.
   }
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   try {
     const Ctx =
@@ -296,14 +295,14 @@ function announceReady() {
   }
 }
 
-function endTitle(status: GuestTicket["status"]) {
-  if (status === "seated") return "You are all set";
-  if (status === "no_show") return "We missed you";
-  return "You left the line";
+function endTitle(status: GuestTicket["status"], t: (key: string) => string) {
+  if (status === "seated") return t("endedSeatedTitle");
+  if (status === "no_show") return t("endedNoShowTitle");
+  return t("endedLeftTitle");
 }
 
-function endCopy(status: GuestTicket["status"]) {
-  if (status === "seated") return "Enjoy. Your place has been cleared.";
-  if (status === "no_show") return "Your place was released.";
-  return "Join again whenever you are ready.";
+function endCopy(status: GuestTicket["status"], t: (key: string) => string) {
+  if (status === "seated") return t("endedSeatedBody");
+  if (status === "no_show") return t("endedNoShowBody");
+  return t("endedLeftBody");
 }

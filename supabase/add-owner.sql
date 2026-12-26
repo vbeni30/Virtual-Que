@@ -1,4 +1,4 @@
--- Add yourself as the owner of Demo Cafe.
+-- Add yourself as the owner of Buna House.
 --
 -- 1. Sign in once at /login. The magic link creates your user in auth.users.
 -- 2. Replace the email below with that address.

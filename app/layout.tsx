@@ -1,22 +1,47 @@
 import type { Metadata } from "next";
+import { Figtree, Noto_Sans_Ethiopic } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
+
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: {
-    default: "Virtual Queue",
-    template: "%s · Virtual Queue",
-  },
-  description: "Join a line from your phone and get called when it is your turn.",
-};
+const figtree = Figtree({
+  subsets: ["latin"],
+  variable: "--font-figtree",
+  display: "swap",
+});
 
-export default function RootLayout({
+const ethiopic = Noto_Sans_Ethiopic({
+  subsets: ["ethiopic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ethiopic",
+  display: "swap",
+});
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("app");
+  return {
+    title: {
+      default: t("productName"),
+      template: `%s · ${t("productName")}`,
+    },
+    description: t("description"),
+  };
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-paper text-ink antialiased">{children}</body>
+    <html lang={locale} className={`${figtree.variable} ${ethiopic.variable}`}>
+      <body className="min-h-screen bg-paper font-sans text-ink antialiased">
+        <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
+      </body>
     </html>
   );
 }

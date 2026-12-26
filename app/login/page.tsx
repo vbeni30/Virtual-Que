@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
 import { SetupNotice, Shell } from "@/components/shell";
 import { signOut } from "@/lib/actions/auth";
@@ -7,9 +8,10 @@ import { hasPublicSupabaseEnv } from "@/lib/supabase/env";
 
 import { LoginFormGate } from "./login-form-gate";
 
-export const metadata: Metadata = {
-  title: "Staff sign in",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("auth");
+  return { title: t("title") };
+}
 
 export default async function LoginPage({
   searchParams,
@@ -29,27 +31,27 @@ export default async function LoginPage({
   } = await supabase.auth.getUser();
   if (user && !user.is_anonymous) accountEmail = user.email ?? null;
 
+  const t = await getTranslations("auth");
+  const tHost = await getTranslations("host");
+
   return (
-    <Shell>
-      <h1 className="text-4xl font-semibold tracking-tight">Staff sign in</h1>
-      <p className="mt-3 text-lg leading-7 text-muted">
-        We will email you a link. No password.
-      </p>
+    <Shell localeToggle>
+      <h1 className="text-28 font-medium">{t("title")}</h1>
+      <p className="mt-3 text-16 leading-6 text-ink/70">{t("lead")}</p>
       {notice === "not-a-member" ? (
-        <p className="mt-6 text-lg leading-7" role="status">
-          {accountEmail ? `${accountEmail} is not on a team yet. ` : "This account is not on a team yet. "}
-          An owner has to add you before the desk opens.
+        <p className="mt-6 text-16 leading-6" role="status">
+          {accountEmail ? t("notMemberNamed", { email: accountEmail }) : t("notMember")}
         </p>
       ) : null}
       {notice === "link" ? (
-        <p className="mt-6 text-lg leading-7 text-pine-deep" role="alert">
-          That sign-in link did not work. Request a new one.
+        <p className="mt-6 text-16 leading-6 text-alert" role="alert">
+          {t("badLink")}
         </p>
       ) : null}
       {notice === "not-a-member" && accountEmail ? (
         <form action={signOut} className="mt-4">
-          <button type="submit" className="text-base underline-offset-4 hover:underline">
-            Sign out
+          <button type="submit" className="text-16 underline">
+            {tHost("signOut")}
           </button>
         </form>
       ) : (

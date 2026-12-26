@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import type { ActionResult, MyTicket } from "@/lib/actions/types";
+import { fail } from "@/lib/actions/result";
+import { zodErrorKey } from "@/lib/actions/zod";
 import { isTicketStatus } from "@/lib/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -12,44 +14,37 @@ import type { TicketStatus } from "@/lib/supabase/database.types";
 const slugSchema = z
   .string()
   .trim()
-  .min(1, "This queue is closed.")
-  .max(80, "This queue is closed.")
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "This queue is closed.");
+  .min(1, "queueClosed")
+  .max(80, "queueClosed")
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "queueClosed");
 
 const guestNameSchema = z
   .string()
   .trim()
-  .min(1, "Enter your name.")
-  .max(80, "Enter your name.");
+  .min(1, "guestNameRequired")
+  .max(80, "guestNameRequired");
 
 const partySizeSchema = z
   .number()
-  .int("Party size has to be from 1 to 10.")
-  .min(1, "Party size has to be from 1 to 10.")
-  .max(10, "Party size has to be from 1 to 10.");
+  .int("partySizeRange")
+  .min(1, "partySizeRange")
+  .max(10, "partySizeRange");
 
 const ticketIdSchema = z
   .string()
   .regex(
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-    "That ticket is not on this desk.",
+    "ticketNotOnDesk",
   );
 
 const joinSchema = z.object({
   slug: slugSchema,
   guestName: guestNameSchema,
   partySize: partySizeSchema,
+  queueId: z.string().uuid().optional(),
 });
 
 type NextStatus = "notified" | "seated" | "no_show" | "left";
-
-function fail(error: string): { ok: false; error: string } {
-  return { ok: false, error };
-}
-
-function firstIssue(error: z.ZodError) {
-  return error.issues[0]?.message ?? "Check that and try again.";
-}
 
 function statusPatch(status: NextStatus) {
   const now = new Date().toISOString();
@@ -101,13 +96,13 @@ async function guestSession() {
 
 async function staffTicket(ticketId: string) {
   const parsed = ticketIdSchema.safeParse(ticketId);
-  if (!parsed.success) return fail(firstIssue(parsed.error));
+  if (!parsed.success) return fail(zodErrorKey(parsed.error));
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return fail("Sign in again.");
+  if (!user) return fail("signInAgain");
 
   const admin = createAdminClient();
   const { data: ticket, error } = await admin
@@ -116,7 +111,7 @@ async function staffTicket(ticketId: string) {
     .eq("id", parsed.data)
     .maybeSingle();
 
-  if (error || !ticket) return fail("You cannot change that ticket.");
+  if (error || !ticket) return fail("cannotChangeTicket");
 
   const { data: queue, error: queueError } = await admin
     .from("queues")
@@ -124,7 +119,7 @@ async function staffTicket(ticketId: string) {
     .eq("id", ticket.queue_id)
     .maybeSingle();
 
-  if (queueError || !queue) return fail("You cannot change that ticket.");
+  if (queueError || !queue) return fail("cannotChangeTicket");
 
   const { data: member, error: memberError } = await supabase
     .from("members")
@@ -133,7 +128,7 @@ async function staffTicket(ticketId: string) {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (memberError || !member) return fail("You cannot change that ticket.");
+  if (memberError || !member) return fail("cannotChangeTicket");
 
   return { ok: true as const, supabase, ticket };
 }
@@ -157,15 +152,13 @@ async function applyStatus(
 
     if (error || !data) {
       if (error) console.error(error);
-      return fail(
-        error ? "Something went wrong. Try again." : "That ticket was already updated.",
-      );
+      return fail(error ? "generic" : "ticketAlreadyUpdated");
     }
 
     const eventError = await recordEvent(staff.ticket.id, status);
     if (eventError) {
       console.error(eventError);
-      return fail("Could not record that update.");
+      return fail("recordUpdate");
     }
 
     await broadcastQueueChanged(staff.ticket.queue_id);
@@ -173,7 +166,7 @@ async function applyStatus(
     return { ok: true, data: { ticketId: staff.ticket.id, status } };
   } catch (error) {
     console.error(error);
-    return fail("Something went wrong. Try again.");
+    return fail("generic");
   }
 }
 
@@ -181,13 +174,14 @@ export async function joinQueue(
   slug: string,
   guestName: string,
   partySize: number,
+  queueId?: string,
 ): Promise<ActionResult<{ ticketId: string }>> {
-  const parsed = joinSchema.safeParse({ slug, guestName, partySize });
-  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const parsed = joinSchema.safeParse({ slug, guestName, partySize, queueId });
+  if (!parsed.success) return fail(zodErrorKey(parsed.error));
 
   try {
     const { user } = await guestSession();
-    if (!user) return fail("Could not start a guest session.");
+    if (!user) return fail("guestSessionFailed");
 
     const admin = createAdminClient();
     const { data: business, error: businessError } = await admin
@@ -196,21 +190,30 @@ export async function joinQueue(
       .eq("slug", parsed.data.slug)
       .maybeSingle();
 
-    if (businessError || !business) return fail("This queue is closed.");
+    if (businessError || !business) return fail("queueClosed");
 
     const { data: queues, error: queueError } = await admin
       .from("queues")
       .select("id, is_open")
       .eq("business_id", business.id)
+      .order("sort_order")
       .order("created_at");
 
     if (queueError) {
       console.error(queueError);
-      return fail("Could not join the line.");
+      return fail("joinFailed");
     }
 
-    const queue = queues?.find((row) => row.is_open);
-    if (!queue) return fail("This queue is closed.");
+    const open = (queues ?? []).filter((row) => row.is_open);
+    const queue = parsed.data.queueId
+      ? open.find((row) => row.id === parsed.data.queueId)
+      : open.length === 1
+        ? open[0]
+        : undefined;
+
+    if (!queue && parsed.data.queueId) return fail("lineClosed");
+    if (!queue && open.length > 1) return fail("chooseLine");
+    if (!queue) return fail("queueClosed");
 
     const { data: ticket, error: ticketError } = await admin
       .from("tickets")
@@ -226,21 +229,21 @@ export async function joinQueue(
 
     if (ticketError || !ticket) {
       console.error(ticketError);
-      return fail("Could not join the line.");
+      return fail("joinFailed");
     }
 
     const eventError = await recordEvent(ticket.id, "joined");
     if (eventError) {
       console.error(eventError);
       await admin.from("tickets").delete().eq("id", ticket.id);
-      return fail("Could not join the line.");
+      return fail("joinFailed");
     }
 
     revalidatePath("/host");
     return { ok: true, data: { ticketId: ticket.id } };
   } catch (error) {
     console.error(error);
-    return fail("Could not join the line.");
+    return fail("joinFailed");
   }
 }
 
@@ -248,14 +251,14 @@ export async function getMyTicket(
   ticketId: string,
 ): Promise<ActionResult<MyTicket>> {
   const parsed = ticketIdSchema.safeParse(ticketId);
-  if (!parsed.success) return fail("Ticket not found.");
+  if (!parsed.success) return fail("ticketNotFound");
 
   try {
     const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return fail("Ticket not found.");
+    if (!user) return fail("ticketNotFound");
 
     const { data: ticket, error } = await supabase
       .from("tickets")
@@ -266,10 +269,10 @@ export async function getMyTicket(
       .maybeSingle();
 
     if (error || !ticket || ticket.guest_user_id !== user.id) {
-      return fail("Ticket not found.");
+      return fail("ticketNotFound");
     }
 
-    if (!isTicketStatus(ticket.status)) return fail("Ticket not found.");
+    if (!isTicketStatus(ticket.status)) return fail("ticketNotFound");
 
     const { data: queue, error: queueError } = await supabase
       .from("queues")
@@ -277,15 +280,15 @@ export async function getMyTicket(
       .eq("id", ticket.queue_id)
       .maybeSingle();
 
-    if (queueError || !queue) return fail("Ticket not found.");
+    if (queueError || !queue) return fail("ticketNotFound");
 
     const { data: business, error: businessError } = await supabase
       .from("businesses")
-      .select("name, slug, avg_service_minutes")
+      .select("name, slug, avg_service_minutes, type")
       .eq("id", queue.business_id)
       .maybeSingle();
 
-    if (businessError || !business) return fail("Ticket not found.");
+    if (businessError || !business) return fail("ticketNotFound");
 
     const { data: position, error: positionError } = await supabase.rpc(
       "get_my_position",
@@ -294,7 +297,7 @@ export async function getMyTicket(
 
     if (positionError || position == null) {
       if (positionError) console.error(positionError);
-      return fail("Ticket not found.");
+      return fail("ticketNotFound");
     }
 
     return {
@@ -313,13 +316,14 @@ export async function getMyTicket(
         estimatedWaitMinutes: position * business.avg_service_minutes,
         avgServiceMinutes: business.avg_service_minutes,
         businessName: business.name,
+        businessType: business.type,
         queueName: queue.name,
         slug: business.slug,
       },
     };
   } catch (error) {
     console.error(error);
-    return fail("Ticket not found.");
+    return fail("ticketNotFound");
   }
 }
 
@@ -327,14 +331,14 @@ export async function leaveQueue(
   ticketId: string,
 ): Promise<ActionResult<{ ticketId: string }>> {
   const parsed = ticketIdSchema.safeParse(ticketId);
-  if (!parsed.success) return fail("Ticket not found.");
+  if (!parsed.success) return fail("ticketNotFound");
 
   try {
     const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return fail("Sign in again.");
+    if (!user) return fail("signInAgain");
 
     const { data: ticket, error } = await supabase
       .from("tickets")
@@ -343,7 +347,7 @@ export async function leaveQueue(
       .maybeSingle();
 
     if (error || !ticket || ticket.guest_user_id !== user.id) {
-      return fail("Ticket not found.");
+      return fail("ticketNotFound");
     }
 
     const admin = createAdminClient();
@@ -358,17 +362,13 @@ export async function leaveQueue(
 
     if (updateError || !updated) {
       if (updateError) console.error(updateError);
-      return fail(
-        updateError
-          ? "Something went wrong. Try again."
-          : "That ticket was already updated.",
-      );
+      return fail(updateError ? "generic" : "ticketAlreadyUpdated");
     }
 
     const eventError = await recordEvent(ticket.id, "left");
     if (eventError) {
       console.error(eventError);
-      return fail("Could not record that update.");
+      return fail("recordUpdate");
     }
 
     await broadcastQueueChanged(ticket.queue_id);
@@ -376,7 +376,7 @@ export async function leaveQueue(
     return { ok: true, data: { ticketId: ticket.id } };
   } catch (error) {
     console.error(error);
-    return fail("Something went wrong. Try again.");
+    return fail("generic");
   }
 }
 

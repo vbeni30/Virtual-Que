@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
 import { SetupNotice, Shell } from "@/components/shell";
 import { getPlace } from "@/lib/data";
@@ -6,9 +7,10 @@ import { hasPublicSupabaseEnv } from "@/lib/supabase/env";
 
 import { JoinForm } from "./join-form";
 
-export const metadata: Metadata = {
-  title: "Join the line",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("guest");
+  return { title: t("metaJoin") };
+}
 
 export default async function GuestQueuePage({
   params,
@@ -19,22 +21,21 @@ export default async function GuestQueuePage({
 
   const { slug } = await params;
   const place = await getPlace(slug);
+  const t = await getTranslations("guest");
 
   if (!place) {
     return (
-      <Shell>
-        <h1 className="text-4xl font-semibold tracking-tight">Queue not found</h1>
-        <p className="mt-3 text-lg leading-7 text-muted">
-          This link does not match a place that is taking numbers.
-        </p>
+      <Shell localeToggle>
+        <h1 className="text-28 font-medium">{t("queueNotFoundTitle")}</h1>
+        <p className="mt-3 text-16 leading-6 text-ink/70">{t("queueNotFoundBody")}</p>
       </Shell>
     );
   }
 
   return (
-    <Shell>
-      <h1 className="text-4xl font-semibold tracking-tight">{place.businessName}</h1>
-      <JoinForm slug={place.slug} isOpen={place.isOpen} />
+    <Shell localeToggle>
+      <h1 className="text-28 font-medium">{place.businessName}</h1>
+      <JoinForm slug={place.slug} queues={place.queues} />
     </Shell>
   );
 }

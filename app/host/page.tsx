@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 
 import { SetupNotice, Shell } from "@/components/shell";
 import { signOut } from "@/lib/actions/auth";
@@ -8,28 +10,42 @@ import { hasPublicSupabaseEnv } from "@/lib/supabase/env";
 
 import { QueueBoard } from "./queue-board";
 
-export const metadata: Metadata = {
-  title: "Desk",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("host");
+  return { title: t("title") };
+}
 
 export default async function HostPage() {
   if (!hasPublicSupabaseEnv()) return <SetupNotice />;
 
   const desks = await getHostDesks();
-  if (!desks?.length) redirect("/login?notice=not-a-member");
+  const t = await getTranslations("host");
+  const tAdmin = await getTranslations("admin");
+  if (!desks) redirect("/login");
+  if (!desks.length) redirect("/signup");
+
+  const ownerDesk = desks.find((desk) => desk.role === "owner");
 
   return (
     <Shell
       desk
+      localeToggle
       action={
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="inline-flex h-12 items-center justify-center rounded-full px-4 text-base underline-offset-4 hover:underline"
-          >
-            Sign out
-          </button>
-        </form>
+        <div className="flex items-center gap-4">
+          {ownerDesk ? (
+            <Link
+              href={`/admin/queues?place=${ownerDesk.businessId}`}
+              className="text-16 underline"
+            >
+              {tAdmin("title")}
+            </Link>
+          ) : null}
+          <form action={signOut}>
+            <button type="submit" className="text-16 underline">
+              {t("signOut")}
+            </button>
+          </form>
+        </div>
       }
     >
       <QueueBoard desks={desks} />

@@ -1,15 +1,28 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
 import { SetupNotice, Shell } from "@/components/shell";
 import { getGuestTicket } from "@/lib/data";
 import { hasPublicSupabaseEnv } from "@/lib/supabase/env";
+import { isTurnVenue } from "@/lib/venue-copy";
 
 import { ClearSavedTicket } from "./clear-saved-ticket";
 import { TicketView } from "./ticket-view";
 
-export const metadata: Metadata = {
-  title: "Your place in line",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string; ticketId: string }>;
+}): Promise<Metadata> {
+  const { slug, ticketId } = await params;
+  const t = await getTranslations("guest");
+  const ticket = await getGuestTicket(slug, ticketId);
+  if (!ticket) return { title: t("metaWaiting") };
+  if (ticket.status === "notified") {
+    return { title: isTurnVenue(ticket.businessType) ? t("metaReadyTurn") : t("metaReady") };
+  }
+  return { title: t("metaWaiting") };
+}
 
 export default async function GuestTicketPage({
   params,
@@ -20,21 +33,20 @@ export default async function GuestTicketPage({
 
   const { slug, ticketId } = await params;
   const ticket = await getGuestTicket(slug, ticketId);
+  const t = await getTranslations("guest");
 
   if (!ticket) {
     return (
-      <Shell>
-        <h1 className="text-4xl font-semibold tracking-tight">Ticket not found</h1>
-        <p className="mt-3 text-lg leading-7 text-muted">
-          This link does not match a place in line.
-        </p>
+      <Shell localeToggle>
+        <h1 className="text-28 font-medium">{t("ticketNotFoundTitle")}</h1>
+        <p className="mt-3 text-16 leading-6 text-ink/70">{t("ticketNotFoundBody")}</p>
         <ClearSavedTicket slug={slug} />
       </Shell>
     );
   }
 
   return (
-    <Shell>
+    <Shell localeToggle>
       <TicketView slug={slug} ticketId={ticketId} ticket={ticket} />
     </Shell>
   );

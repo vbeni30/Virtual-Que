@@ -1,18 +1,92 @@
 @import "tailwindcss";
+@config "../tailwind.config.mjs";
 
-@theme {
-  --color-paper: #f3efe6;
-  --color-ink: #1c1917;
-  --color-muted: #57534e;
-  --color-line: #e4dccb;
-  --color-pine: #146c43;
-  --color-pine-deep: #0b3d28;
-  --color-card: #fffcf7;
-  --font-sans: "Segoe UI", ui-sans-serif, sans-serif;
+:root {
+  --paper: #f5f7f4;
+  --ink: #18222d;
+  --line: #d5dcd6;
+  --wait: #3d4ba8;
+  --ready: #12a150;
+  --alert: #c8352e;
+  --radius-control: 10px;
+  --control-height: 52px;
+  --guest-width: 420px;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+  --color-wait: var(--wait);
+  --color-ready: var(--ready);
+  --color-alert: var(--alert);
+  --font-sans: var(--font-figtree), var(--font-ethiopic), sans-serif;
+  --text-14: 14px;
+  --text-14--line-height: 20px;
+  --text-16: 16px;
+  --text-16--line-height: 24px;
+  --text-20: 20px;
+  --text-20--line-height: 28px;
+  --text-28: 28px;
+  --text-28--line-height: 36px;
+  --text-48: 48px;
+  --text-48--line-height: 56px;
+  --text-96: 96px;
+  --text-96--line-height: 1;
+  --radius-control: var(--radius-control);
+  --max-width-guest: var(--guest-width);
+  --min-height-control: var(--control-height);
 }
 
 body {
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans);
-  background: var(--color-paper);
-  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--wait);
+  outline-offset: 2px;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .qr-sign-print,
+  .qr-sign-print * {
+    visibility: visible;
+  }
+
+  .qr-sign-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 148mm;
+    min-height: 210mm;
+    max-width: none;
+    padding: 12mm;
+    border: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

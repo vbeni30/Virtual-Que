@@ -38,6 +38,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      invites: {
+        Row: {
+          id: string;
+          business_id: string;
+          email: string;
+          role: "owner" | "host";
+          token: string;
+          expires_at: string;
+          accepted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          email: string;
+          role?: "owner" | "host";
+          token: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          email?: string;
+          role?: "owner" | "host";
+          token?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+        };
+        Relationships: [];
+      };
       members: {
         Row: {
           business_id: string;
@@ -65,6 +95,7 @@ export type Database = {
           business_id: string;
           name: string;
           is_open: boolean;
+          sort_order: number;
           created_at: string;
         };
         Insert: {
@@ -72,6 +103,7 @@ export type Database = {
           business_id: string;
           name: string;
           is_open?: boolean;
+          sort_order?: number;
           created_at?: string;
         };
         Update: {
@@ -79,6 +111,7 @@ export type Database = {
           business_id?: string;
           name?: string;
           is_open?: boolean;
+          sort_order?: number;
           created_at?: string;
         };
         Relationships: [];
@@ -186,6 +219,61 @@ export type Database = {
           p_business_id: string;
         };
         Returns: boolean;
+      };
+      is_business_owner: {
+        Args: {
+          p_business_id: string;
+        };
+        Returns: boolean;
+      };
+      create_owned_business: {
+        Args: {
+          p_name: string;
+          p_slug: string;
+          p_type: string;
+          p_language: string;
+        };
+        Returns: string;
+      };
+      queue_has_waiting: {
+        Args: {
+          p_queue_id: string;
+        };
+        Returns: boolean;
+      };
+      lookup_invite: {
+        Args: {
+          p_token: string;
+        };
+        Returns: {
+          email: string;
+          role: string;
+          business_name: string;
+          expires_at: string;
+          accepted_at: string | null;
+        }[];
+      };
+      accept_invite: {
+        Args: {
+          p_token: string;
+        };
+        Returns: string;
+      };
+      list_business_staff: {
+        Args: {
+          p_business_id: string;
+        };
+        Returns: {
+          user_id: string;
+          email: string | null;
+          role: string;
+        }[];
+      };
+      business_owner_count: {
+        Args: {
+          p_business_id: string;
+        };
+        Returns: number;
       };
     };
     Enums: {

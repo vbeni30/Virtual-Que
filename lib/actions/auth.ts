@@ -4,26 +4,27 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { fail } from "@/lib/actions/result";
+import type { ActionResult } from "@/lib/actions/types";
+import { zodErrorKey } from "@/lib/actions/zod";
 import { createClient } from "@/lib/supabase/server";
 
 const emailSchema = z
   .string()
   .trim()
-  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Enter a valid email.")
-  .max(200, "Enter a valid email.");
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "validEmail")
+  .max(200, "validEmail");
 
-export async function sendMagicLink(
-  email: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function sendMagicLink(email: string): Promise<ActionResult<null>> {
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Enter a valid email." };
+    return fail(zodErrorKey(parsed.error, "validEmail"));
   }
 
   const headerStore = await headers();
   const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
   const proto = headerStore.get("x-forwarded-proto") ?? "http";
-  if (!host) return { ok: false, error: "Could not send the sign-in link." };
+  if (!host) return fail("sendSignInLink");
 
   const supabase = await createClient();
   const {
@@ -43,10 +44,10 @@ export async function sendMagicLink(
 
   if (error) {
     console.error(error);
-    return { ok: false, error: "Could not send the sign-in link." };
+    return fail("sendSignInLink");
   }
 
-  return { ok: true };
+  return { ok: true, data: null };
 }
 
 export async function signOut() {

@@ -7,8 +7,8 @@ insert into public.businesses (
   avg_service_minutes
 ) values (
   'c0ffee00-0000-4000-8000-000000000001',
-  'Demo Cafe',
-  'demo-cafe',
+  'Buna House',
+  'buna-house',
   10
 );
 

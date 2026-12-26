@@ -1,16 +1,25 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { FormEvent, useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { useActionErrorMessage } from "@/hooks/use-action-error";
 import { joinQueue } from "@/lib/actions/queue";
+import type { OpenQueue } from "@/lib/data";
 import { isUuid, storageKey } from "@/lib/queue";
 
-export function JoinForm({ slug, isOpen }: { slug: string; isOpen: boolean }) {
+export function JoinForm({ slug, queues }: { slug: string; queues: OpenQueue[] }) {
+  const t = useTranslations("guest");
+  const errorMessage = useActionErrorMessage();
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [partySize, setPartySize] = useState(1);
   const [guestName, setGuestName] = useState("");
+  const [queueId, setQueueId] = useState(queues[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -27,10 +36,10 @@ export function JoinForm({ slug, isOpen }: { slug: string; isOpen: boolean }) {
     event.preventDefault();
     setPending(true);
     setError(null);
-    const result = await joinQueue(slug, guestName, partySize);
+    const result = await joinQueue(slug, guestName, partySize, queueId || undefined);
     if (!result.ok) {
       setPending(false);
-      setError(result.error);
+      setError(errorMessage(result));
       return;
     }
     window.localStorage.setItem(storageKey(slug), result.data.ticketId);
@@ -38,70 +47,82 @@ export function JoinForm({ slug, isOpen }: { slug: string; isOpen: boolean }) {
   }
 
   if (!ready) {
-    return <p className="mt-8 text-lg text-muted">Checking your ticket…</p>;
+    return <p className="mt-8 text-16 text-ink/70">{t("checkingTicket")}</p>;
   }
 
-  if (!isOpen) {
+  if (queues.length === 0) {
     return (
       <div className="mt-8">
-        <p className="text-3xl font-semibold tracking-tight">Line is closed</p>
-        <p className="mt-3 text-lg leading-7 text-muted">
-          The counter is not taking new names right now.
-        </p>
+        <p className="text-28 font-medium">{t("lineClosedTitle")}</p>
+        <p className="mt-3 text-16 leading-6 text-ink/70">{t("lineClosedBody")}</p>
       </div>
     );
   }
 
   return (
     <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-6">
-      <label className="flex flex-col gap-2 text-base font-medium">
-        Your name
-        <input
+      {queues.length > 1 ? (
+        <label className="flex flex-col gap-2 text-16 font-medium">
+          {t("chooseLine")}
+          <Select
+            name="queueId"
+            required
+            value={queueId}
+            onChange={(event) => setQueueId(event.target.value)}
+          >
+            {queues.map((queue) => (
+              <option key={queue.id} value={queue.id}>
+                {queue.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      ) : null}
+      <label className="flex flex-col gap-2 text-16 font-medium">
+        {t("yourName")}
+        <Input
           name="guestName"
           required
           maxLength={80}
           autoComplete="name"
           value={guestName}
           onChange={(event) => setGuestName(event.target.value)}
-          className="h-14 rounded-2xl border border-line bg-card px-4 text-lg font-normal outline-none focus:border-ink"
         />
       </label>
       <div className="flex items-center justify-between gap-4">
-        <span className="text-base font-medium">Party size</span>
+        <span className="text-16 font-medium">{t("partySize")}</span>
         <div className="flex items-center gap-3">
-          <button
+          <Button
             type="button"
-            className="h-14 w-14 rounded-full border border-line bg-card text-2xl disabled:opacity-40"
+            variant="secondary"
+            width="square"
             onClick={() => setPartySize((size) => Math.max(1, size - 1))}
             disabled={partySize <= 1}
-            aria-label="Fewer people"
+            aria-label={t("fewerPeople")}
           >
             −
-          </button>
-          <span className="w-8 text-center text-2xl font-semibold">{partySize}</span>
-          <button
+          </Button>
+          <span className="w-8 text-center text-20 font-medium">{partySize}</span>
+          <Button
             type="button"
-            className="h-14 w-14 rounded-full border border-line bg-card text-2xl disabled:opacity-40"
+            variant="secondary"
+            width="square"
             onClick={() => setPartySize((size) => Math.min(10, size + 1))}
             disabled={partySize >= 10}
-            aria-label="More people"
+            aria-label={t("morePeople")}
           >
             +
-          </button>
+          </Button>
         </div>
       </div>
       {error ? (
-        <p className="text-base text-pine-deep" role="alert">
+        <p className="text-16 text-alert" role="alert">
           {error}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex h-14 w-full items-center justify-center rounded-full bg-ink px-5 text-base font-medium text-paper disabled:opacity-50"
-      >
-        {pending ? "Joining…" : "Join the line"}
-      </button>
+      <Button type="submit" disabled={pending}>
+        {pending ? t("joining") : t("joinLine")}
+      </Button>
     </form>
   );
 }
