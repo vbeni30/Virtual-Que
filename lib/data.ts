@@ -3,6 +3,7 @@ import "server-only";
 import { getTranslations } from "next-intl/server";
 
 import { getMyTicket } from "@/lib/actions/queue";
+import type { NotifyKind } from "@/lib/notify/types";
 import { isSlug, isUuid, minutesWaited } from "@/lib/queue";
 import type { TicketStatus } from "@/lib/queue";
 import { createClient } from "@/lib/supabase/server";
@@ -33,6 +34,7 @@ export type GuestTicket = {
   businessType: string;
   queueName: string;
   queueId: string;
+  secretToken: string;
 };
 
 export type HostTicket = {
@@ -42,6 +44,8 @@ export type HostTicket = {
   status: Extract<TicketStatus, "waiting" | "notified">;
   minutesWaited: number;
   queueName: string;
+  onMyWay: boolean;
+  notifyChannels: NotifyKind[];
 };
 
 export type HostLine = {
@@ -136,6 +140,7 @@ export async function getGuestTicket(
     businessType: result.data.businessType,
     queueName: result.data.queueName,
     queueId: result.data.queueId,
+    secretToken: result.data.secretToken,
   };
 }
 
@@ -174,6 +179,11 @@ export async function getHostDesks(): Promise<HostDesk[] | null> {
 
   const queueIds = (queues ?? []).map((queue) => queue.id);
   const tickets = queueIds.length ? await loadActiveTickets(queueIds) : [];
+  const ticketIds = tickets.map((ticket) => ticket.id);
+  const [onMyWay, notifyChannels] = await Promise.all([
+    loadOnMyWayTicketIds(ticketIds),
+    loadNotifyChannelKinds(ticketIds),
+  ]);
 
   return Promise.all(
     (businesses ?? []).map(async (business) => {
@@ -213,6 +223,8 @@ export async function getHostDesks(): Promise<HostDesk[] | null> {
           status: ticket.status,
           minutesWaited: minutesWaited(ticket.created_at),
           queueName: lines.find((line) => line.id === ticket.queue_id)?.name ?? "",
+          onMyWay: onMyWay.has(ticket.id),
+          notifyChannels: [...(notifyChannels.get(ticket.id) ?? [])],
         })),
       };
     }),
@@ -312,6 +324,45 @@ async function averageWaitToday(queueIds: string[]) {
 
   if (!samples.length) return null;
   return Math.round(samples.reduce((sum, minutes) => sum + minutes, 0) / samples.length);
+}
+
+async function loadNotifyChannelKinds(ticketIds: string[]) {
+  const kinds = new Map<string, NotifyKind[]>();
+
+  if (!ticketIds.length) return kinds;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("notify_channels")
+    .select("ticket_id, kind")
+    .in("ticket_id", ticketIds);
+
+  if (error) throw new Error(error.message);
+
+  for (const row of data ?? []) {
+    const kind = row.kind as NotifyKind;
+    if (kind !== "push" && kind !== "telegram" && kind !== "sms") continue;
+    const list = kinds.get(row.ticket_id) ?? [];
+    if (!list.includes(kind)) list.push(kind);
+    kinds.set(row.ticket_id, list);
+  }
+
+  return kinds;
+}
+
+async function loadOnMyWayTicketIds(ticketIds: string[]) {
+  if (!ticketIds.length) return new Set<string>();
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("events")
+    .select("ticket_id")
+    .eq("type", "on_my_way")
+    .in("ticket_id", ticketIds);
+
+  if (error) throw new Error(error.message);
+
+  return new Set((data ?? []).map((row) => row.ticket_id));
 }
 
 async function loadActiveTickets(queueIds: string[]) {

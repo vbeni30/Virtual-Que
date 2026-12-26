@@ -7,6 +7,7 @@ import { useEffect, useState, useTransition } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 import { Button } from "@/components/ui/button";
+import { TicketNotifyChannels } from "@/components/ticket-notify-channels";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { markNoShow, markSeated, notifyGuest } from "@/lib/actions/queue";
 import type { ActionResult } from "@/lib/actions/types";
@@ -47,6 +48,16 @@ export function QueueBoard({ desks }: { desks: HostDesk[] }) {
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "tickets" },
+            refresh,
+          )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "events" },
+            refresh,
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "notify_channels" },
             refresh,
           )
           .subscribe(),
@@ -123,6 +134,7 @@ export function QueueBoard({ desks }: { desks: HostDesk[] }) {
                     <th className="px-4 py-3 font-medium">{t("line")}</th>
                     <th className="px-4 py-3 font-medium">{t("party")}</th>
                     <th className="px-4 py-3 font-medium">{t("waited")}</th>
+                    <th className="px-4 py-3 font-medium">{t("alerts")}</th>
                     <th className="px-4 font-medium">
                       <span className="sr-only">{t("actions")}</span>
                     </th>
@@ -180,14 +192,20 @@ function TicketRow({
     <tr className="border-b border-line text-16">
       <td className="rounded-none px-4 py-4 font-medium">
         {ticket.guestName}
-        <span className="mt-1 block">
+        <span className="mt-1 flex flex-wrap items-center gap-2">
           <StatusBadge status={ticket.status} />
+          {ticket.onMyWay && ticket.status === "notified" ? (
+            <span className="text-14 font-medium text-ready">{t("onMyWay")}</span>
+          ) : null}
         </span>
       </td>
       <td className="rounded-none px-4 py-4">{ticket.queueName}</td>
       <td className="rounded-none px-4 py-4">{ticket.partySize}</td>
       <td className="rounded-none px-4 py-4">
         {t("waitedMinutes", { minutes: formatWaitMinutes(locale, ticket.minutesWaited) })}
+      </td>
+      <td className="rounded-none px-4 py-4">
+        <TicketNotifyChannels channels={ticket.notifyChannels} />
       </td>
       <td className="rounded-none px-4 py-3">
         <div className="flex justify-end gap-2">

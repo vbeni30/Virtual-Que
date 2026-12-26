@@ -2,13 +2,18 @@ import type { TicketStatus } from "@/lib/supabase/database.types";
 
 export type { TicketStatus };
 
-const TOKEN = /^[0-9a-f]{48}$/;
+const TOKEN_LEGACY = /^[0-9a-f]{48}$/;
+const SECRET_TOKEN = /^[0-9a-f]{32}$/i;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function isSecretToken(value: string) {
+  return SECRET_TOKEN.test(value);
+}
+
 export function isTicketToken(value: string) {
-  return TOKEN.test(value);
+  return isSecretToken(value) || TOKEN_LEGACY.test(value);
 }
 
 export function isSlug(value: string) {

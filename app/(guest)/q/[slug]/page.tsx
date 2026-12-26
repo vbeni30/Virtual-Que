@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 
 import { SetupNotice, Shell } from "@/components/shell";
 import { getPlace } from "@/lib/data";
+import { isSmsEnabled } from "@/lib/sms/config";
 import { hasPublicSupabaseEnv } from "@/lib/supabase/env";
 
 import { JoinForm } from "./join-form";
@@ -35,7 +36,7 @@ export default async function GuestQueuePage({
   return (
     <Shell localeToggle>
       <h1 className="text-28 font-medium">{place.businessName}</h1>
-      <JoinForm slug={place.slug} queues={place.queues} />
+      <JoinForm slug={place.slug} queues={place.queues} smsEnabled={isSmsEnabled()} />
     </Shell>
   );
 }

@@ -6,6 +6,10 @@ import { z } from "zod";
 import type { ActionResult, MyTicket } from "@/lib/actions/types";
 import { fail } from "@/lib/actions/result";
 import { zodErrorKey } from "@/lib/actions/zod";
+import { notifyQueueAlmostTurn } from "@/lib/notify/almost-turn";
+import { dispatchNotify } from "@/lib/notify/dispatch";
+import { isSmsEnabled } from "@/lib/sms/config";
+import { normalizeEthiopianPhone } from "@/lib/sms/phone";
 import { isTicketStatus } from "@/lib/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +46,7 @@ const joinSchema = z.object({
   guestName: guestNameSchema,
   partySize: partySizeSchema,
   queueId: z.string().uuid().optional(),
+  phone: z.string().optional(),
 });
 
 type NextStatus = "notified" | "seated" | "no_show" | "left";
@@ -78,6 +83,13 @@ async function broadcastQueueChanged(queueId: string) {
   } finally {
     await admin.removeChannel(channel);
   }
+}
+
+async function signalQueueChanged(queueId: string) {
+  await broadcastQueueChanged(queueId);
+  void notifyQueueAlmostTurn(queueId).catch((error) => {
+    console.error("almost-turn notify failed", error);
+  });
 }
 
 async function guestSession() {
@@ -161,7 +173,7 @@ async function applyStatus(
       return fail("recordUpdate");
     }
 
-    await broadcastQueueChanged(staff.ticket.queue_id);
+    await signalQueueChanged(staff.ticket.queue_id);
     revalidatePath("/host");
     return { ok: true, data: { ticketId: staff.ticket.id, status } };
   } catch (error) {
@@ -175,9 +187,16 @@ export async function joinQueue(
   guestName: string,
   partySize: number,
   queueId?: string,
+  phone?: string,
 ): Promise<ActionResult<{ ticketId: string }>> {
-  const parsed = joinSchema.safeParse({ slug, guestName, partySize, queueId });
+  const parsed = joinSchema.safeParse({ slug, guestName, partySize, queueId, phone });
   if (!parsed.success) return fail(zodErrorKey(parsed.error));
+
+  let normalizedPhone: string | null = null;
+  if (isSmsEnabled() && parsed.data.phone?.trim()) {
+    normalizedPhone = normalizeEthiopianPhone(parsed.data.phone);
+    if (!normalizedPhone) return fail("phoneInvalid");
+  }
 
   try {
     const { user } = await guestSession();
@@ -222,6 +241,7 @@ export async function joinQueue(
         guest_user_id: user.id,
         guest_name: parsed.data.guestName,
         party_size: parsed.data.partySize,
+        phone: normalizedPhone,
         status: "waiting",
       })
       .select("id")
@@ -239,6 +259,21 @@ export async function joinQueue(
       return fail("joinFailed");
     }
 
+    if (normalizedPhone) {
+      const { error: smsChannelError } = await admin.from("notify_channels").upsert(
+        {
+          ticket_id: ticket.id,
+          kind: "sms",
+          endpoint: { phone: normalizedPhone },
+        },
+        { onConflict: "ticket_id,kind" },
+      );
+      if (smsChannelError) {
+        console.error(smsChannelError);
+      }
+    }
+
+    await signalQueueChanged(queue.id);
     revalidatePath("/host");
     return { ok: true, data: { ticketId: ticket.id } };
   } catch (error) {
@@ -263,7 +298,7 @@ export async function getMyTicket(
     const { data: ticket, error } = await supabase
       .from("tickets")
       .select(
-        "id, queue_id, guest_user_id, guest_name, party_size, phone, status, created_at, notified_at, done_at",
+        "id, queue_id, guest_user_id, guest_name, party_size, phone, status, secret_token, created_at, notified_at, done_at",
       )
       .eq("id", parsed.data)
       .maybeSingle();
@@ -319,6 +354,7 @@ export async function getMyTicket(
         businessType: business.type,
         queueName: queue.name,
         slug: business.slug,
+        secretToken: ticket.secret_token,
       },
     };
   } catch (error) {
@@ -371,7 +407,7 @@ export async function leaveQueue(
       return fail("recordUpdate");
     }
 
-    await broadcastQueueChanged(ticket.queue_id);
+    await signalQueueChanged(ticket.queue_id);
     revalidatePath("/host");
     return { ok: true, data: { ticketId: ticket.id } };
   } catch (error) {
@@ -381,7 +417,13 @@ export async function leaveQueue(
 }
 
 export async function notifyGuest(ticketId: string) {
-  return applyStatus(ticketId, "notified", ["waiting"]);
+  const result = await applyStatus(ticketId, "notified", ["waiting"]);
+  if (result.ok) {
+    void dispatchNotify(ticketId).catch((error) => {
+      console.error("dispatchNotify failed", error);
+    });
+  }
+  return result;
 }
 
 export async function markSeated(ticketId: string) {

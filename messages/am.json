@@ -45,7 +45,34 @@
     "metaReady": "ጠረጴዛዎ ዝግጁ ነው",
     "metaReadyTurn": "ተራዎ ደርሷል",
     "metaWaiting": "ቦታዎ በወረፋ",
-    "metaJoin": "ወረፋ ይያዙ"
+    "metaJoin": "ወረፋ ይያዙ",
+    "alertsTurnOn": "ማስታወቂያ ያብሩ",
+    "alertsEnabling": "ማስታወቂያ በማብራት ላይ…",
+    "alertsOn": "ማስታወቂያ ነቅቷል",
+    "alertsBlocked": "ማስታወቂያ ታግዷል",
+    "alertsBlockedHelp": "ለዚህ ጣቢያ ማስታወቂያዎች ጠፍተዋል። በአሳሽዎ ቅንብሮች ውስጥ ማስታወቂያዎችን ይፍቀዱ፣ ከዚያ እንደገና «ማስታወቂያ ያብሩ» ይጫኑ።",
+    "alertsUnsupported": "በዚህ አሳሽ ማስታወቂያ አይደገፍም።",
+    "alertsChecking": "ማስታወቂያ በመፈተሽ ላይ…",
+    "alertsHint": "{place} ሲዘጋጁ እንኳን ይህ ትር ባኋላ ቢሆን ናታሽ ይላክልዎታል።",
+    "alertsSetupMissing": "በሰርቨር ላይ የግፋ ማስታወቂያ አልተዋቀረም።",
+    "alertsEnableFailed": "ማስታወቂያ ማብራት አልተቻለም። እንደገና ይሞክሩ።",
+    "iosPushTitle": "በ iPhone ላይ ማስታወቂያ",
+    "iosPushShare": "Share ይንኩ",
+    "iosPushAddHome": "Add to Home Screen",
+    "iosPushOpenHome": "ከቤት ማሳያ መተግበሪያውን ይክፈቱ",
+    "iosPushThenAlerts": "«ማስታወቂያ ያብሩ» ይንኩ",
+    "iosTelegramHint": "በ iPhone ላይ ቀላሉ አማራጭ ከታች ያለው ቴሌግራም ነው።",
+    "telegramNotify": "በቴሌግራም ይግለጹኝ",
+    "telegramConnected": "ቴሌግራም ተያያዘ",
+    "telegramStartWelcome": "በ{businessName} ወረፋ ላይ ነዎት። ቦታ፦ {position}።",
+    "telegramStartInvalid": "ይህ ሊንክ ትክክል አይደለም። ከትኬት ገጽዎ ላይ ያለውን ቁልፍ ይጠቀሙ።",
+    "telegramStartFinished": "ይህ ትኬት ከወረፋው ወጥቷል።",
+    "telegramAlmostTurn": "በቅርቡ ተራዎ ነው — በ{businessName} ቀጣይ ነዎት።",
+    "telegramOnMyWay": "በመንገድ ላይ ነኝ",
+    "smsPhone": "ሞባይል ቁጥር (SMS)",
+    "smsPhoneHint": "አማራጭ። ሲጠሩ አንድ የጽሑፍ መልዕክት ይደርስዎታል።",
+    "smsReadyTable": "{businessName} — ጠረጴዛ ዝግጁ",
+    "smsReadyTurn": "{businessName} — ተራዎ ተቀብሏል"
   },
   "host": {
     "title": "ጠረጴዛ",
@@ -64,7 +91,14 @@
     "notify": "ያሳውቁ",
     "seated": "ተናጋሪ",
     "noShow": "አልታዩም",
-    "waitedMinutes": "{minutes}"
+    "waitedMinutes": "{minutes}",
+    "onMyWay": "በመንገድ ላይ",
+    "alerts": "ማንቂያ",
+    "alertChannels": "የማሳወቂያ መንገዶች",
+    "channelPush": "ፑሽ",
+    "channelTelegram": "ቴሌግራም",
+    "channelSms": "SMS",
+    "channelOff": "አልተገናኘም"
   },
   "lines": {
     "title": "ወረፎች",
@@ -233,6 +267,7 @@
     "onlyOwner": "እርስዎ ብቸኛው ባለቤት ነዎት።",
     "removePersonFailed": "ሰውየውን ማስወገድ አልተቻለም።",
     "updateStaffFailed": "ሰራተኞችን ማዘመን አልተቻለም።",
-    "updateLineGeneric": "ወረፋ ማዘመን አልተቻለም።"
+    "updateLineGeneric": "ወረፋ ማዘመን አልተቻለም።",
+    "phoneInvalid": "ትክክለኛ የኢትዮጵያ ሞባይል ያስገቡ (09… ወይም 07…)።"
   }
 }

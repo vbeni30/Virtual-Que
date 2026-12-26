@@ -1,0 +1,10 @@
+{
+  "name": "Virtual Queue",
+  "short_name": "Virtual Queue",
+  "description": "Your place in line",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f4ef",
+  "theme_color": "#1a1a1a",
+  "icons": []
+}

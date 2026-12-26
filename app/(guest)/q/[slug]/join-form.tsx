@@ -12,7 +12,15 @@ import { joinQueue } from "@/lib/actions/queue";
 import type { OpenQueue } from "@/lib/data";
 import { isUuid, storageKey } from "@/lib/queue";
 
-export function JoinForm({ slug, queues }: { slug: string; queues: OpenQueue[] }) {
+export function JoinForm({
+  slug,
+  queues,
+  smsEnabled,
+}: {
+  slug: string;
+  queues: OpenQueue[];
+  smsEnabled: boolean;
+}) {
   const t = useTranslations("guest");
   const errorMessage = useActionErrorMessage();
   const router = useRouter();
@@ -20,6 +28,7 @@ export function JoinForm({ slug, queues }: { slug: string; queues: OpenQueue[] }
   const [partySize, setPartySize] = useState(1);
   const [guestName, setGuestName] = useState("");
   const [queueId, setQueueId] = useState(queues[0]?.id ?? "");
+  const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -36,7 +45,13 @@ export function JoinForm({ slug, queues }: { slug: string; queues: OpenQueue[] }
     event.preventDefault();
     setPending(true);
     setError(null);
-    const result = await joinQueue(slug, guestName, partySize, queueId || undefined);
+    const result = await joinQueue(
+      slug,
+      guestName,
+      partySize,
+      queueId || undefined,
+      smsEnabled && phone.trim() ? phone : undefined,
+    );
     if (!result.ok) {
       setPending(false);
       setError(errorMessage(result));
@@ -89,6 +104,21 @@ export function JoinForm({ slug, queues }: { slug: string; queues: OpenQueue[] }
           onChange={(event) => setGuestName(event.target.value)}
         />
       </label>
+      {smsEnabled ? (
+        <label className="flex flex-col gap-2 text-16 font-medium">
+          {t("smsPhone")}
+          <Input
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            inputMode="tel"
+            placeholder="0912345678"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+          />
+          <span className="text-14 font-normal text-ink/70">{t("smsPhoneHint")}</span>
+        </label>
+      ) : null}
       <div className="flex items-center justify-between gap-4">
         <span className="text-16 font-medium">{t("partySize")}</span>
         <div className="flex items-center gap-3">

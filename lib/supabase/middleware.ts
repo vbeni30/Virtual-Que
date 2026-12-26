@@ -168,6 +168,8 @@ async function applyLocaleCookie(
       .eq("slug", guest[1])
       .maybeSingle();
     locale = businessLanguageToLocale(data?.language);
+  } else if (pathname.startsWith("/r/")) {
+    locale = localeFromAcceptLanguage(request.headers.get("accept-language"));
   } else if (
     pathname === "/" ||
     pathname.startsWith("/host") ||

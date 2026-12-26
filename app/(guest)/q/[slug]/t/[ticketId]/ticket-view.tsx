@@ -6,6 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { getMyTicket, leaveQueue } from "@/lib/actions/queue";
+import { PushAlerts } from "@/components/push-alerts";
+import { TelegramAlerts } from "@/components/telegram-alerts";
 import { Button } from "@/components/ui/button";
 import type { GuestTicket } from "@/lib/data";
 import { formatPartySize, formatWaitMinutes } from "@/lib/format";
@@ -20,10 +22,12 @@ export function TicketView({
   slug,
   ticketId,
   ticket,
+  secretToken,
 }: {
   slug: string;
   ticketId: string;
   ticket: GuestTicket;
+  secretToken: string;
 }) {
   const t = useTranslations("guest");
   const tApp = useTranslations("app");
@@ -213,6 +217,10 @@ export function TicketView({
       <p className="mt-2 text-16 text-ink/70">
         {t("partyOf", { size: formatPartySize(locale, live.partySize) })}
       </p>
+      <div className="mt-8 flex flex-col gap-4">
+        <TelegramAlerts ticketId={ticketId} secretToken={secretToken} />
+        <PushAlerts ticketId={ticketId} businessName={live.businessName} />
+      </div>
       <div className="mt-auto pt-10">
         <TicketActions
           refreshing={refreshing}

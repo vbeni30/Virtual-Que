@@ -18,10 +18,16 @@ export async function generateMetadata({
   const t = await getTranslations("guest");
   const ticket = await getGuestTicket(slug, ticketId);
   if (!ticket) return { title: t("metaWaiting") };
-  if (ticket.status === "notified") {
-    return { title: isTurnVenue(ticket.businessType) ? t("metaReadyTurn") : t("metaReady") };
-  }
-  return { title: t("metaWaiting") };
+  const title =
+    ticket.status === "notified"
+      ? isTurnVenue(ticket.businessType)
+        ? t("metaReadyTurn")
+        : t("metaReady")
+      : t("metaWaiting");
+  return {
+    title,
+    manifest: `/api/manifest?t=${encodeURIComponent(ticket.secretToken)}`,
+  };
 }
 
 export default async function GuestTicketPage({
@@ -47,7 +53,7 @@ export default async function GuestTicketPage({
 
   return (
     <Shell localeToggle>
-      <TicketView slug={slug} ticketId={ticketId} ticket={ticket} />
+      <TicketView slug={slug} ticketId={ticketId} ticket={ticket} secretToken={ticket.secretToken} />
     </Shell>
   );
 }

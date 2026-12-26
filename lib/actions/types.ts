@@ -21,4 +21,5 @@ export type MyTicket = {
   businessType: string;
   queueName: string;
   slug: string;
+  secretToken: string;
 };

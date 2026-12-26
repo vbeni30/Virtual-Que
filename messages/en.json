@@ -45,7 +45,34 @@
     "metaReady": "Your table is ready",
     "metaReadyTurn": "Your turn is ready",
     "metaWaiting": "Your place in line",
-    "metaJoin": "Join the line"
+    "metaJoin": "Join the line",
+    "alertsTurnOn": "Turn on alerts",
+    "alertsEnabling": "Turning on alerts…",
+    "alertsOn": "Alerts on",
+    "alertsBlocked": "Alerts blocked",
+    "alertsBlockedHelp": "Notifications are turned off for this site. In your browser settings, allow notifications for this page, then tap Turn on alerts again.",
+    "alertsUnsupported": "Alerts are not supported in this browser.",
+    "alertsChecking": "Checking alerts…",
+    "alertsHint": "We will notify you when {place} is ready, even if this tab is in the background.",
+    "alertsSetupMissing": "Push alerts are not configured on the server yet.",
+    "alertsEnableFailed": "Could not turn on alerts. Try again.",
+    "iosPushTitle": "Alerts on iPhone",
+    "iosPushShare": "Tap Share",
+    "iosPushAddHome": "Add to Home Screen",
+    "iosPushOpenHome": "Open the app from your Home Screen",
+    "iosPushThenAlerts": "Tap Turn on alerts",
+    "iosTelegramHint": "On iPhone, Telegram below is the easiest way to get alerted.",
+    "telegramNotify": "Notify me on Telegram",
+    "telegramConnected": "Telegram connected",
+    "telegramStartWelcome": "You are in line at {businessName}. Position: {position}.",
+    "telegramStartInvalid": "This link is not valid. Use the button on your ticket page in the browser.",
+    "telegramStartFinished": "This ticket is no longer in the line.",
+    "telegramAlmostTurn": "Almost your turn — you are next at {businessName}.",
+    "telegramOnMyWay": "I'm on my way",
+    "smsPhone": "Mobile number (SMS)",
+    "smsPhoneHint": "Optional. Ethiopian mobile for one text when you are called.",
+    "smsReadyTable": "{businessName} — table ready",
+    "smsReadyTurn": "{businessName} — your turn"
   },
   "host": {
     "title": "Desk",
@@ -64,7 +91,14 @@
     "notify": "Notify",
     "seated": "Seated",
     "noShow": "No-show",
-    "waitedMinutes": "{minutes}"
+    "waitedMinutes": "{minutes}",
+    "onMyWay": "On their way",
+    "alerts": "Alerts",
+    "alertChannels": "Notification channels",
+    "channelPush": "Push",
+    "channelTelegram": "Telegram",
+    "channelSms": "SMS",
+    "channelOff": "not connected"
   },
   "lines": {
     "title": "Lines",
@@ -233,6 +267,7 @@
     "onlyOwner": "You are the only owner.",
     "removePersonFailed": "Could not remove that person.",
     "updateStaffFailed": "Could not update the staff.",
-    "updateLineGeneric": "Could not update the line."
+    "updateLineGeneric": "Could not update the line.",
+    "phoneInvalid": "Enter a valid Ethiopian mobile (09… or 07…)."
   }
 }
